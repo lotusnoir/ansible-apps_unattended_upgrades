@@ -2,22 +2,20 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_unattended_upgrades
-  description: "Install and configure apt auto-updates (forked from https://github.com/verboEse/ansible-role-unattended-upgrades)"
+  description: "Installs and configures unattended-upgrades for automatic apt security/ package updates (forked from verboEse/ansible-role-unattended-upgrades): templates both the periodic-task config (20auto-upgrades) and the full unattended-upgrades policy (50unattended-upgrades), with optional automatic-reboot support."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
     - name: "Ubuntu"
       versions:
-        - "focal"
         - "jammy"
         - "noble"
         - "resolute"
     - name: "Debian"
       versions:
-        - "buster"
-        - "bullseye"
         - "bookworm"
+        - "bullseye"
         - "trixie"
 
   galaxy_tags:
