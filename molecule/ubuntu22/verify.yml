@@ -1,0 +1,55 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: "Verify tasks"
+      when: not (ansible_facts.os_family in ['RedHat', 'Rocky', 'OracleLinux'] and ansible_facts.distribution_major_version == '8')
+      block:
+        - name: Collect packages as facts
+          ansible.builtin.package_facts:
+
+        - name: Check package installed
+          ansible.builtin.assert:
+            that:
+              - "'unattended-upgrades' in ansible_facts.packages"
+
+    - name: Read configuration as parsed by APT
+      ansible.builtin.command: apt-config dump
+      register: __apt_config
+      changed_when: false
+
+    - name: Check settings
+      ansible.builtin.assert:
+        that:
+          - item in __apt_config.stdout_lines
+      loop:
+        - 'APT::Periodic::Unattended-Upgrade "1";'
+        - 'APT::Periodic::Update-Package-Lists "1";'
+        - 'Unattended-Upgrade::Automatic-Reboot "true";'
+        - 'Unattended-Upgrade::Automatic-Reboot-Time "03:30";'
+        - 'Unattended-Upgrade::Update-Days:: "Fri";'
+        - 'Unattended-Upgrade::Package-Blacklist:: "molecule-package";'
+
+    - name: Read APT repositories
+      ansible.builtin.command: apt-cache policy
+      register: __apt_policy
+      changed_when: false
+
+    # A wrong pattern is silent: unattended-upgrades then never upgrades anything
+    - name: Check origin of the security repository is configured
+      ansible.builtin.assert:
+        that: __security_origin in __apt_config.stdout
+      vars:
+        __security_origin: "{{ 'codename=${distro_codename}-security,label=Debian-Security'
+          if ansible_facts.distribution == 'Debian' else 'archive=${distro_codename}-security,label=Ubuntu' }}"
+
+    # The Debian 11 image (end of life) has no security repository
+    - name: Check the security repository has this name
+      ansible.builtin.assert:
+        that: __apt_policy.stdout is search(__security_release)
+      vars:
+        __security_release: "{{ 'n=' ~ ansible_facts.distribution_release ~ '-security,l=Debian-Security,'
+          if ansible_facts.distribution == 'Debian' else 'a=' ~ ansible_facts.distribution_release ~ '-security,.*l=Ubuntu,' }}"
+      when: not (ansible_facts.distribution == 'Debian' and ansible_facts.distribution_major_version == '11')

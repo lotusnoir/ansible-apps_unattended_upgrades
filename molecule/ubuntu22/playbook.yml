@@ -16,3 +16,11 @@
     - name: Include role
       ansible.builtin.include_role:
         name: ansible-apps_unattended_upgrades
+      vars:
+        unattended_automatic_reboot: true
+        unattended_automatic_reboot_time: "03:30"
+        unattended_update_days:
+          - Mon
+          - Fri
+        unattended_package_blacklist:
+          - molecule-package

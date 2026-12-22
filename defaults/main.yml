@@ -68,6 +68,10 @@ unattended_automatic_reboot_time: false
 #  I.e. "XB-Upgrade-Requires: app-restart" is set in the debian/control file
 unattended_ignore_apps_require_restart: false
 
+# Unattended-Upgrade::Update-Days
+#  Days of the week when updates are applied (every day if not set)
+# unattended_update_days: ["Mon", "Fri"]
+
 # Unattended-Upgrade::SyslogEnable
 #  Write events to syslog, which is useful in environments where syslog
 #  messages are sent to a central store.

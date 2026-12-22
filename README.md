@@ -13,13 +13,20 @@
 
 ## Description
 
-Installs and configures unattended-upgrades for automatic apt security/ package updates (forked from verboEse/ansible-role-unattended-upgrades): templates both the periodic-task config (20auto-upgrades) and the full unattended-upgrades policy (50unattended-upgrades), with optional automatic-reboot support.
+Installs and configures unattended-upgrades, which applies the security updates of Debian and Ubuntu automatically: periodic tasks (`20auto-upgrades`) and upgrade policy (`50unattended-upgrades`), with an optional automatic reboot.
 
-Debian-family only (Ubuntu focal/jammy/noble/resolute, Debian buster/ bullseye/bookworm/trixie), validated by the shared check.yml distribution assertion — this is a fork of verboEse/ansible-role-unattended-upgrades adapted to the lotusnoir role conventions. tasks/install.yml optionally installs powermgmt-base (when unattended_only_on_ac_power is true, needed to detect AC vs battery power), installs the unattended-upgrades package, optionally imports reboot.yml (installing update-notifier-common, when unattended_automatic_reboot is true — a legacy dependency kept for older distros per the task's own comment), templates /etc/apt/apt.conf.d/20auto-upgrades (the periodic apt-get update/upgrade/clean schedule) and /etc/apt/apt.conf.d/ 50unattended-upgrades (the full unattended-upgrades policy: origin patterns, blacklist, reboot behavior, mail notifications, dpkg options, bandwidth limiting, ...), and finally removes the unattended-upgrades-provided MOTD fragment (92-unattended-upgrades) — presumably to avoid duplicating/conflicting with a custom MOTD role such as apps_system_motd.
+Fork of verboEse/ansible-role-unattended-upgrades. Only security updates are installed by default. The upgrades are started by the APT timers of the distribution (`apt-daily.timer` and `apt-daily-upgrade.timer`).
 
 ## Requirements
 
 none
+
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
 
 ## Role variables
 
@@ -29,7 +36,8 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `unattended_package_blacklist` | `[]` | List of package name patterns excluded from automatic upgrades (Unattended-Upgrade::Package-Blacklist). |
+| `unattended_origins_patterns` | not set (security repository of the distribution) | List of the origins to upgrade from, e.g. `origin=Debian,codename=${distro_codename},label=Debian`. Replaces the default list. |
+| `unattended_package_blacklist` | `[]` | List of regular expressions, matched at the beginning of the package names, excluded from automatic upgrades (Unattended-Upgrade::Package-Blacklist). |
 | `unattended_autofix_interrupted_dpkg` | `true` | Runs dpkg --force-confold --configure -a to recover from an unclean dpkg exit before upgrading, ensuring updates keep being installed. |
 | `unattended_minimal_steps` | `true` | Splits the upgrade into the smallest possible chunks so it can be interrupted with SIGUSR1 (e.g. on shutdown) — slightly slower but allows a safe shutdown mid-upgrade. |
 | `unattended_install_on_shutdown` | `false` | If true, runs the unattended upgrade at shutdown time instead of in the background while the machine is running — makes shutdown slower. |
@@ -37,10 +45,12 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `unattended_mail_only_on_error` | `false` | If true, restricts notification emails to error cases only. |
 | `unattended_remove_unused_dependencies` | `false` | Equivalent to running apt-get autoremove after the upgrade (removes all unused dependencies, not just newly-unused ones). |
 | `unattended_remove_new_unused_dependencies` | `true` | Removes dependencies that became unused specifically as a result of the current upgrade run. |
-| `unattended_automatic_reboot` | `false` | If true, automatically reboots WITHOUT CONFIRMATION when /var/run/reboot-required is present after an upgrade, and triggers the reboot.yml task import (installing update-notifier-common). |
-| `unattended_automatic_reboot_time` | `false` | If set (and unattended_automatic_reboot is true), reboots at this specific time instead of immediately after the upgrade. |
+| `unattended_automatic_reboot` | `false` | If true, automatically reboots WITHOUT CONFIRMATION when /var/run/reboot-required is present after an upgrade, and installs `update-notifier-common` on Ubuntu, which creates this file. |
+| `unattended_automatic_reboot_time` | `false` | If set (and unattended_automatic_reboot is true), reboots at this time (`HH:MM`) instead of immediately after the upgrade. |
+| `unattended_update_days` | not set (every day) | Days of the week when upgrades are applied, e.g. `["Mon", "Fri"]`. |
 | `unattended_ignore_apps_require_restart` | `false` | If true, upgrades applications even when their package declares XB-Upgrade-Requires: app-restart. |
 | `unattended_syslog_enable` | `false` | Writes unattended-upgrades events to syslog — useful for centralized log collection. |
+| `unattended_syslog_facility` | not set (`daemon`) | Syslog facility, when `unattended_syslog_enable` is true. |
 | `unattended_only_on_ac_power` | `false` | Skips/gracefully stops downloads and installs when running on battery power — requires and triggers installation of powermgmt-base. |
 
 ### APT::Periodic scheduling
@@ -49,23 +59,21 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |----------|---------|--------------|
 | `unattended_update_package_list` | `1` | Days between automatic apt-get update runs (APT::Periodic::Update-Package-Lists; 0 disables). |
 | `unattended_autoclean_interval` | `7` | Days between automatic apt-get autoclean runs (APT::Periodic::AutocleanInterval; 0 disables). |
+| `unattended_download_upgradeable / unattended_clean_interval / unattended_verbose / unattended_random_sleep` | not set | Other `APT::Periodic` settings, see `defaults/main.yml`. |
+| `unattended_dl_limit` | not set | Download speed limit in kB/s. Applies to every use of APT on the host. |
 | `unattended_dpkg_options` | `[]` | Extra dpkg options applied during unattended upgrades (e.g. --force-confdef, --force-confold) to control how configuration file conflicts are resolved automatically. |
 
-__unattended_origins_patterns (templates-driven, distribution-specific defaults): when unattended_origins_patterns is left unset, the 50unattended-upgrades.j2 template falls back to a distribution-appropriate default origin pattern list (per the inline comment referencing ansible/ansible#8121) so the role works out of the box on both Debian and Ubuntu without the caller needing to know the correct o=/a= origin syntax for their specific distribution.
+Internal variable (`vars/<distribution>.yml`): `__unattended_origins_patterns`, used when `unattended_origins_patterns` is not set.
 
 ### Notes
 
-> This role is an explicit fork of verboEse/ansible-role-unattended-upgrades (declared in meta/main.yml's description) — variable names, structure and inline documentation closely mirror the upstream community role, adapted to lotusnoir's check.yml/vars-loading/success-run-flag conventions.
+> The role does not change the state of `apt-daily.timer` and `apt-daily-upgrade.timer`, enabled by default on Debian and Ubuntu: if they were disabled, or if `APT::Periodic::Enable` is `0`, nothing is upgraded.
 >
-> unattended_automatic_reboot defaults to false, but when enabled it reboots WITHOUT CONFIRMATION whenever /var/run/reboot-required is present — this is dpkg's own semantics (whether a reboot is required is decided by the packages being upgraded, not by this role), so enabling it on production hosts should be paired with appropriate maintenance-window scheduling via unattended_automatic_reboot_time.
+> To check what would be upgraded: `unattended-upgrade --dry-run -v`.
 >
-> The MOTD fragment /etc/update-motd.d/92-unattended-upgrades is deleted unconditionally on every run — if a separate motd role (see Philippe's apps_system_motd template work) is meant to surface pending-upgrade information instead, this avoids duplicate/conflicting MOTD content, but it also means any native unattended-upgrades MOTD notice is permanently suppressed.
+> `unattended_automatic_reboot` reboots without confirmation, even with users logged in, when `/var/run/reboot-required` exists after an upgrade: set `unattended_automatic_reboot_time` too.
 >
-> reboot.yml's update-notifier-common install uses failed_when: false with an explanatory comment that newer distros don't actually need this package (referencing a known upstream GitHub issue) — a failure there is silently ignored by design, not a bug.
->
-> No vars/ directory and no distribution-conditional variable loading — the only distribution-specific behavior (origin pattern defaults) lives inside the Jinja template itself, not in a loaded vars file, unlike most other lotusnoir roles in this namespace.
->
-> Requires only ansible.builtin (apt, template, file, import_tasks) — no external collection dependency, and meta/main.yml declares dependencies: [].
+> The MOTD file `/etc/update-motd.d/92-unattended-upgrades` is removed.
 >
 
 ## Generated files layout
@@ -80,7 +88,7 @@ __unattended_origins_patterns (templates-driven, distribution-specific defaults)
 
 | Tag | Scope |
 |-----|-------|
-| `always` | Entire role (check.yml, install.yml, conditional reboot.yml import) — no granular tags defined in this role. |
+| `always` | Entire role — no granular tags defined in this role. |
 
 ## Examples
 
@@ -94,8 +102,7 @@ Default behavior: daily package list refresh, weekly autoclean, minimal-steps up
   gather_facts: true
   roles:
     - role: ansible-apps_unattended_upgrades # or lotusnoir.base.apps_unattended_upgrades
-vars: {}
-
+  vars: {}
 ```
 
 Enable automatic reboot at a fixed maintenance-window time, with email notifications sent only on error, and old/new unused dependencies cleaned up.
@@ -108,13 +115,12 @@ Enable automatic reboot at a fixed maintenance-window time, with email notificat
   gather_facts: true
   roles:
     - role: ansible-apps_unattended_upgrades # or lotusnoir.base.apps_unattended_upgrades
-vars:
+  vars:
     unattended_automatic_reboot: true
     unattended_automatic_reboot_time: "03:30"
     unattended_mail: "ops@example.org"
     unattended_mail_only_on_error: true
     unattended_remove_unused_dependencies: true
-
 ```
 
 Skip updates on battery power and exclude a specific package family from automatic upgrades.
@@ -127,10 +133,10 @@ Skip updates on battery power and exclude a specific package family from automat
   gather_facts: true
   roles:
     - role: ansible-apps_unattended_upgrades # or lotusnoir.base.apps_unattended_upgrades
-vars:
+  vars:
     unattended_only_on_ac_power: true
     unattended_package_blacklist:
-      - "linux-image-*"
+      - "linux-image-"
 ```
 
 ## License

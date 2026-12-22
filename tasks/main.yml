@@ -19,17 +19,20 @@
         - vars
     params: "{{ lookup('first_found', params_, errors='ignore') | default([], true) }}"
   when:
+    - __apps_unattended_upgrades_supported | bool
     - params | length > 0
   tags: always
 
 ### Install
 - name: Import install tasks
   ansible.builtin.include_tasks: install.yml
+  when: __apps_unattended_upgrades_supported | bool
   tags: always
 
 ### Success run flag
 - name: Manage success run flag
   when:
+    - __apps_unattended_upgrades_supported | bool
     - ansible_facts.os_family in ["Debian", "RedHat"]
     - success_run_flag is defined
     - success_run_flag | bool

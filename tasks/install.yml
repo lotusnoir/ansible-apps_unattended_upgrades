@@ -8,7 +8,7 @@
   retries: 12
   delay: 10
   until: __pkg_result is success
-  when: "unattended_only_on_ac_power"
+  when: "unattended_only_on_ac_power | bool"
 
 - name: "Install unattended-upgrades"
   ansible.builtin.apt:

@@ -21,7 +21,7 @@ Unattended-Upgrade::Package-Blacklist {
 {% endfor %}
 };
 
-{% if not unattended_autofix_interrupted_dpkg %}
+{% if not unattended_autofix_interrupted_dpkg | bool %}
 // This option allows you to control if on a unclean dpkg exit
 // unattended-upgrades will automatically run
 //   dpkg --force-confold --configure -a
@@ -35,7 +35,7 @@ Unattended-Upgrade::AutoFixInterruptedDpkg "false";
 // is running is possible (with a small delay)
 Unattended-Upgrade::MinimalSteps "{{ unattended_minimal_steps | lower }}";
 
-{% if unattended_install_on_shutdown %}
+{% if unattended_install_on_shutdown | bool %}
 // Install all unattended-upgrades when the machine is shuting down
 // instead of doing it in the background while the machine is running
 // This will (obviously) make shutdown slower
@@ -50,24 +50,24 @@ Unattended-Upgrade::InstallOnShutdown "true";
 Unattended-Upgrade::Mail "{{unattended_mail}}";
 {% endif %}
 
-{% if unattended_mail_only_on_error %}
+{% if unattended_mail_only_on_error | bool %}
 // Set this value to "true" to get emails only on errors. Default
 // is to always send a mail if Unattended-Upgrade::Mail is set
 Unattended-Upgrade::MailOnlyOnError "true";
 {% endif %}
 
-{% if unattended_remove_unused_dependencies %}
+{% if unattended_remove_unused_dependencies | bool %}
 // Do automatic removal of all unused dependencies after the upgrade
 // (equivalent to apt-get autoremove)
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
 {% endif %}
 
-{% if not unattended_remove_new_unused_dependencies %}
+{% if not unattended_remove_new_unused_dependencies | bool %}
 // Do automatic removal of new unused dependencies after the upgrade
 Unattended-Upgrade::Remove-New-Unused-Dependencies "false";
 {% endif %}
 
-{% if unattended_automatic_reboot %}
+{% if unattended_automatic_reboot | bool %}
 // Automatically reboot *WITHOUT CONFIRMATION* if a
 // the file /var/run/reboot-required is found after the upgrade
 Unattended-Upgrade::Automatic-Reboot "true";
@@ -86,19 +86,19 @@ Unattended-Upgrade::Automatic-Reboot-Time "{{ unattended_automatic_reboot_time }
 // Monday etc.
 // Example - apply updates only on Monday and Friday:
 // {"Mon";"Fri"};
-Unattended-Upgrade::Update-Days {{ unattended_update_days }};
+Unattended-Upgrade::Update-Days {{ unattended_update_days if unattended_update_days is string else '{"' ~ unattended_update_days | join('";"') ~ '"}' }};
 {% endif %}
 
-{% if unattended_ignore_apps_require_restart %}
+{% if unattended_ignore_apps_require_restart | bool %}
 // Do upgrade application even if it requires restart after upgrade
 // I.e. "XB-Upgrade-Requires: app-restart" is set in the debian/control file
 Unattended-Upgrade::IgnoreAppsRequireRestart "true";
 {% endif %}
 
-{% if unattended_syslog_enable %}
+{% if unattended_syslog_enable | bool %}
 // Write events to syslog, which is useful in environments where syslog
 // messages are sent to a central store.
-Unattended-Upgrade::SyslogEnable "{{ unattended_syslog_enable }}";
+Unattended-Upgrade::SyslogEnable "true";
 {% if unattended_syslog_facility is defined %}
 // Write events to the specified syslog facility, or the daemon facility
 // if not specified. Requires the Unattended-Upgrade::SyslogEnable option
@@ -124,4 +124,4 @@ Acquire::http::Dl-Limit "{{ unattended_dl_limit }}";
 
 // Download and install upgrades only on AC power
 // (i.e. skip or gracefully stop updates on battery)
-Unattended-Upgrade::OnlyOnACPower "{{ unattended_only_on_ac_power }}";
+Unattended-Upgrade::OnlyOnACPower "{{ unattended_only_on_ac_power | bool | lower }}";

@@ -1,6 +1,5 @@
 ---
-# Ignored, since newer distros don't need this package
-# https://github.com/jnv/ansible-role-unattended-upgrades/issues/6
+# Creates /var/run/reboot-required on Ubuntu; does not exist on Debian, where unattended-upgrades does it for the kernel
 - name: "Install update-notifier-common"
   ansible.builtin.apt:
     pkg: "update-notifier-common"
@@ -9,4 +8,4 @@
   retries: 12
   delay: 10
   until: __pkg_result is success
-  failed_when: false
+  when: ansible_facts.distribution == "Ubuntu"

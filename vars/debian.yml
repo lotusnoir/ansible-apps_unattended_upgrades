@@ -1,3 +1,5 @@
 ---
+# The security suite is named ${distro_codename}-security since Debian 11
 __unattended_origins_patterns:
   - 'origin=Debian,codename=${distro_codename},label=Debian-Security'
+  - 'origin=Debian,codename=${distro_codename}-security,label=Debian-Security'
