@@ -78,7 +78,7 @@ Internal variable (`vars/<distribution>.yml`): `__unattended_origins_patterns`, 
 
 ## Generated files layout
 
-```
+```text
 /etc/apt/apt.conf.d/20auto-upgrades
 /etc/apt/apt.conf.d/50unattended-upgrades
 

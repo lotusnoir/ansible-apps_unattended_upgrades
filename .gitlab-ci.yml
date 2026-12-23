@@ -9,19 +9,16 @@ variables:
   GITHUB_USER: lotusnoir
   ANSIBLE_REMOTE_TMP: /tmp
   PY_COLORS: 1
-  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-
-cache:
-  key: "${CI_PROJECT_NAME}-deps"
-  paths:
-    - .cache/pip
-    - .ansible/
 
 ######################################################
 # DEFINE CHANGES RULES
 ######################################################
 .molecule_job_template: &molecule_job_template
   stage: molecule
+  # A new push cancels the tests of the previous one
+  interruptible: true
+  variables:
+    GIT_DEPTH: 1
   rules:
     # Exécuter uniquement si un fichier pertinent change
     - changes:
@@ -33,8 +30,7 @@ cache:
         - "tasks/**"
         - "templates/**"
         - "vars/**"
-        - "molecule/*/**"   # Inclut tous les fichiers dans chaque scenario
-        - "molecule/*"      # Inclut le scenario lui-même (utile pour playbook.yml)
+        - "molecule/default/**"   # Seul scenario lancé par la CI
     - when: never           # Sinon, ne pas exécuter
 
 ######################################################
@@ -42,32 +38,32 @@ cache:
 ######################################################
 molecule_debian12:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=debian12 molecule test
 molecule_debian11:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=debian11 molecule test
 molecule_debian13:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=debian13 molecule test
 molecule_ubuntu22:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=ubuntu22 molecule test
 molecule_ubuntu24:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=ubuntu24 molecule test
 molecule_ubuntu26:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=ubuntu26 molecule test
 
@@ -77,19 +73,6 @@ molecule_ubuntu26:
 changelog:
   stage: changes
   image: lotusnoir/gitlab_pipeline_bot:latest
-  needs:
-    - job: molecule_debian12
-      optional: true
-    - job: molecule_debian11
-      optional: true
-    - job: molecule_debian13
-      optional: true
-    - job: molecule_ubuntu22
-      optional: true
-    - job: molecule_ubuntu24
-      optional: true
-    - job: molecule_ubuntu26
-      optional: true
   artifacts:
     paths:
       - CHANGELOG.md
